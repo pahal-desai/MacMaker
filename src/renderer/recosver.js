@@ -116,8 +116,17 @@ function showdone() {
             <p class="itemnotes">1. Restart your PC and open the BIOS/UEFI Boot Menu (usually F12, F11, F8, or Esc).</p>
             <p class="itemnotes">2. Select your USB drive and boot into OpenCore.</p>
             <p class="itemnotes">3. Choose the macOS Recovery entry, open Disk Utility to format your target drive as APFS, and install macOS.</p>
+            <div style="margin-top: 1rem;">
+                <button class="actionbutton" type="button" id="troublebtn">Facing boot issues? Get AI Fix Prompt</button>
+            </div>
         </div>
     `;
+    const troublebtn = document.getElementById("troublebtn");
+    if (troublebtn) {
+        troublebtn.addEventListener("click", () => {
+            window.location.href = "fixboot.html";
+        });
+    }
     if (next) next.style.display = "none";
 }
 

@@ -129,11 +129,42 @@ function makekext(data) {
     });
 }
 
-function makeefi(win) {
+function getmacosversions() {
+    const py = getpython();
+    const script = getscript("efi.py");
+    return new Promise((resolve, reject) => {
+        const proc = spawn(py, [script, "list"], { env: getscriptenv() });
+        let out = "";
+        let err = "";
+        proc.stdout.on("data", (d) => { out += d.toString(); });
+        proc.stderr.on("data", (d) => { err += d.toString(); });
+        proc.on("close", (code) => {
+            if (code === 0) {
+                const lines = out.trim().split(/\r?\n/);
+                for (let i = lines.length - 1; i >= 0; i--) {
+                    const text = lines[i].trim();
+                    if (text.startsWith("{")) {
+                        try {
+                            resolve(JSON.parse(text));
+                            return;
+                        } catch (e) {
+                        }
+                    }
+                }
+                reject(new Error("Failed to parse macOS versions."));
+            } else {
+                reject(new Error(err || `Exit code ${code}`));
+            }
+        });
+    });
+}
+
+function makeefi(win, ver) {
     return new Promise((resolve, reject) => {
         const py = getpython();
         const script = getscript("efi.py");
-        const proc = spawn(py, [script], { env: getscriptenv() });
+        const args = ver ? [script, ver] : [script];
+        const proc = spawn(py, args, { env: getscriptenv() });
         let buf = "";
         let err = "";
         let res = null;
@@ -250,6 +281,29 @@ function makeusb(win, drive, ver) {
     });
 }
 
+function checkbootlog() {
+    const py = getpython();
+    const script = getscript("fixboot.py");
+    return new Promise((resolve, reject) => {
+        const proc = spawn(py, [script], { env: getscriptenv() });
+        let out = "";
+        let err = "";
+        proc.stdout.on("data", (d) => { out += d.toString(); });
+        proc.stderr.on("data", (d) => { err += d.toString(); });
+        proc.on("close", (code) => {
+            if (code === 0) {
+                try {
+                    resolve(JSON.parse(out.trim()));
+                } catch (e) {
+                    reject(new Error(`Failed to parse boot check: ${e.message}`));
+                }
+            } else {
+                reject(new Error(err || `Exit code ${code}`));
+            }
+        });
+    });
+}
+
 async function installdeps() {
     const py = getpython();
     const pkgs = ["psutil", "py-cpuinfo"];
@@ -323,9 +377,13 @@ ipcMain.handle("makekext", async (event, data) => {
     return await makekext(data);
 });
 
-ipcMain.handle("makeefi", async (event) => {
+ipcMain.handle("getmacosversions", async () => {
+    return await getmacosversions();
+});
+
+ipcMain.handle("makeefi", async (event, ver) => {
     const win = BrowserWindow.fromWebContents(event.sender);
-    return await makeefi(win);
+    return await makeefi(win, ver);
 });
 
 ipcMain.handle("getusbdrives", async () => {
@@ -335,6 +393,10 @@ ipcMain.handle("getusbdrives", async () => {
 ipcMain.handle("makeusb", async (event, drive, ver) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     return await makeusb(win, drive, ver);
+});
+
+ipcMain.handle("checkbootlog", async () => {
+    return await checkbootlog();
 });
 
 ipcMain.handle("openfolder", async (event, target) => {

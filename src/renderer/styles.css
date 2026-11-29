@@ -120,6 +120,12 @@ body {
     box-shadow: none;
 }
 
+.secondarybtn {
+    background-color: transparent;
+    color: var(--text);
+    border: 1px solid #4a4458;
+}
+
 footer {
     text-align: center;
     padding: 1.5rem;

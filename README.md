@@ -8,8 +8,6 @@ Setting up macOS on PC hardware can involve hours of researching compatibility, 
 
 MacMaker aims to bring these steps together into a guided desktop experience.
 
-> **Status:** Early development. MacMaker is not ready for general use yet.
-
 ## The idea
 
 i have a simple goal: make Hackintoshing understandable even for people who have never worked with OpenCore before.
@@ -47,10 +45,9 @@ The implementation may evolve as development progresses.
 - [x] Hardware detection
 - [x] Hardware compatibility analysis
 - [x] Guided USB mapping
-- [ ] OpenCore EFI generation
-- [ ] macOS recovery preparation
-- [ ] Guided installation workflow
-- [ ] Troubleshooting assistance
+- [x] OpenCore EFI generation
+- [x] macOS recovery preparation
+- [x] Troubleshooting assistance
 
 ## how to run it on your computer
 

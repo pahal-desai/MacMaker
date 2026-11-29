@@ -1,4 +1,14 @@
 const btn = document.getElementById("getstarted");
-btn.addEventListener("click", () => {
-    window.location.href = "deps.html";
-});
+const fixbtn = document.getElementById("fixbtn");
+
+if (btn) {
+    btn.addEventListener("click", () => {
+        window.location.href = "deps.html";
+    });
+}
+
+if (fixbtn) {
+    fixbtn.addEventListener("click", () => {
+        window.location.href = "fixboot.html";
+    });
+}

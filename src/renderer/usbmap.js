@@ -128,7 +128,7 @@ function init() {
     if (next) {
         next.addEventListener("click", async () => {
             await autokext();
-            window.location.href = "efi.html";
+            window.location.href = "macos.html";
         });
     }
 

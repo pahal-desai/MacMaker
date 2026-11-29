@@ -635,12 +635,80 @@ def copyusbkexts(kextsdir, efikextsdir):
         added.append("USBToolBox.kext")
     return added
 
-def buildefi():
+def preparehardware(cachedir):
+    setupopcore(cachedir)
+    from Scripts import utils
+    patchutils(utils)
+    from Scripts.datasets import os_data
+    from Scripts.datasets import gpu_data
+    from Scripts.datasets import chipset_data
+    from Scripts.datasets import cpu_data
+    from Scripts import compatibility_checker
+
+    if platform.system() == "Windows":
+        report = getwinreport(gpu_data, chipset_data, cpu_data)
+    else:
+        report = getlinuxreport(gpu_data, chipset_data, cpu_data)
+
+    cc = compatibility_checker.CompatibilityChecker()
+    report, nativever, oclpver, suggestedver = cc.check_compatibility(report)
+
+    hasigpu = any(g.get("Device Type") == "Integrated GPU" for g in report.get("GPU", {}).values())
+    islap = report.get("Motherboard", {}).get("Platform") == "Laptop"
+    if islap and hasigpu:
+        for gname, gprops in report.get("GPU", {}).items():
+            if gprops.get("Device Type") == "Discrete GPU" and gprops.get("Manufacturer") == "NVIDIA":
+                gprops["Compatibility"] = (None, None)
+                gprops.pop("OCLP Compatibility", None)
+        igpucompat = [g.get("Compatibility") for g in report.get("GPU", {}).values() if g.get("Compatibility") != (None, None)]
+        if igpucompat:
+            cc.max_native_macos_version = max(x[0] for x in igpucompat)
+            cc.min_native_macos_version = min(x[1] for x in igpucompat)
+            nativever = (cc.min_native_macos_version, cc.max_native_macos_version)
+            suggestedver = cc.get_suggested_macos_version()
+
+    return report, nativever, oclpver, suggestedver, os_data
+
+def listversions():
+    cachedir = os.environ.get("MACMAKERCACHE") or os.path.join(os.path.expanduser("~"), ".cache", "macmaker")
+    _, nativever, oclpver, suggestedver, osdata = preparehardware(cachedir)
+
+    minv = int(nativever[0][:2])
+    maxv = int(nativever[1][:2])
+    if oclpver:
+        minv = min(minv, int(oclpver[1][:2]))
+        maxv = max(maxv, int(oclpver[0][:2]))
+
+    rec = suggestedver or nativever[1]
+    vers = []
+    for num in range(maxv, minv - 1, -1):
+        dver = f"{num}.99.99"
+        name = osdata.get_macos_name_by_darwin(dver)
+        if not name:
+            continue
+        isoclp = bool(oclpver and int(oclpver[1][:2]) <= num <= int(oclpver[0][:2]) and num > int(nativever[1][:2]))
+        note = "Recommended" if num == int(rec[:2]) else ("Requires OCLP" if isoclp else "Supported")
+        vers.append({
+            "darwin": dver,
+            "name": name,
+            "note": note,
+            "recommended": num == int(rec[:2])
+        })
+
+    print(json.dumps({"recommended": rec, "versions": vers}), flush=True)
+
+def buildefi(targetver=None):
     basedir = os.environ.get("MACMAKERDIR") or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
     cachedir = os.environ.get("MACMAKERCACHE") or os.path.join(os.path.expanduser("~"), ".cache", "macmaker")
     kextsdir = os.path.join(basedir, "kexts")
     outroot = os.path.join(basedir, ".efibuild")
     finalefi = os.path.join(basedir, "EFI")
+
+    emit(1, 5, "Removing any existing EFI...")
+    if os.path.exists(finalefi):
+        shutil.rmtree(finalefi, ignore_errors=True)
+    if os.path.exists(outroot):
+        shutil.rmtree(outroot, ignore_errors=True)
 
     emit(1, 10, "Setting up OpCore Simplify modules...")
     setupopcore(cachedir)
@@ -703,7 +771,7 @@ def buildefi():
             cc.min_native_macos_version = min(x[1] for x in igpucompat)
             suggestedver = cc.get_suggested_macos_version()
 
-    macosver = suggestedver or nativever[1]
+    macosver = targetver or suggestedver or nativever[1]
 
     origselect = hc._select_device
     def pickdevice(devtype, devices, devgroups=None):
@@ -785,6 +853,9 @@ def buildefi():
 
     emit(7, 90, "Generating SMBIOS and config.plist...")
     co.genarate(customhw, disableddevs, smbiosmodel, macosver, needsoclp, km.kexts, cfgdata)
+    cfgdata["Misc"]["Debug"]["AppleDebug"] = True
+    cfgdata["Misc"]["Debug"]["ApplePanic"] = True
+    cfgdata["Misc"]["Debug"]["Target"] = 67
     u.write_file(cfgfile, cfgdata)
 
     emit(8, 95, "Cleaning up unused drivers and tools...")
@@ -869,4 +940,9 @@ def buildefi():
     print(json.dumps(res), flush=True)
 
 if __name__ == "__main__":
-    buildefi()
+    if len(sys.argv) > 1 and sys.argv[1] == "list":
+        listversions()
+    elif len(sys.argv) > 1:
+        buildefi(sys.argv[1])
+    else:
+        buildefi()

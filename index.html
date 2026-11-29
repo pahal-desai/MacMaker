@@ -13,10 +13,7 @@
             <p>Making hackintoshing effortless for everyone</p>
         </div>
         <div class="actions">
-            <button class="comingsoon actionbutton" type="button">Coming Soon</button>
-            <a class="releases actionbutton" href="https://github.com/pahal-desai/MacMaker/releases" target="_blank" rel="noopener noreferrer">
-                Try Pre-releases
-            </a>
+            <a class="comingsoon actionbutton" id="downloadbtn" href="https://github.com/pahal-desai/MacMaker/releases/latest">Download</a>
             <a class="github actionbutton" href="https://github.com/pahal-desai/MacMaker/" target="_blank" rel="noopener noreferrer">
                 GitHub
             </a>
@@ -29,6 +26,37 @@
     <div class="leftside1">
         
     </div>
+    <script>
+        async function setdownload() {
+            const btn = document.getElementById("downloadbtn");
+            if (!btn) return;
+            const ua = navigator.userAgent.toLowerCase();
+            const iswin = ua.includes("win");
+            const islin = ua.includes("linux");
+            if (iswin) btn.textContent = "Download for Windows";
+            else if (islin) btn.textContent = "Download for Linux";
+            try {
+                const res = await fetch("https://api.github.com/repos/pahal-desai/MacMaker/releases?per_page=1");
+                if (!res.ok) return;
+                const list = await res.json();
+                const rel = list && list[0];
+                if (!rel || !rel.assets) return;
+                const ext = iswin ? ".exe" : (islin ? ".appimage" : "");
+                if (!ext) {
+                    if (rel.html_url) btn.href = rel.html_url;
+                    return;
+                }
+                const asset = rel.assets.find(a => (a.name || "").toLowerCase().endsWith(ext));
+                if (asset && asset.browser_download_url) {
+                    btn.href = asset.browser_download_url;
+                } else if (rel.html_url) {
+                    btn.href = rel.html_url;
+                }
+            } catch (e) {
+            }
+        }
+        setdownload();
+    </script>
 </body>
 <footer>
     Open Source | <a href="https://github.com/pahal-desai/MacMaker/"><u>Github</u></a> <br>made with <3 by <a href="https://pahal.is-a.dev/"><u>Pahal</u></a>
